@@ -90,6 +90,19 @@ flutter run
 The app still starts if the library is missing; the UI shows "Native core
 offline" and downloads cannot start.
 
+Windows desktop (from a Windows machine with the Flutter Windows toolchain):
+
+```powershell
+rustup target add x86_64-pc-windows-msvc
+flutter pub get
+cargo build --manifest-path rust_core/Cargo.toml --target x86_64-pc-windows-msvc --release
+flutter build windows --release
+powershell -File rust_core/build_windows.ps1   # copies rust_core.dll next to the exe
+```
+
+The result is `build/windows/x64/runner/Release/`. The `Build Windows Desktop`
+GitHub Actions workflow does the same and uploads `infinity-browser-windows.zip`.
+
 **iOS.** Add the static library (`cargo build --target aarch64-apple-ios`)
 to the Runner target, then set `NativeBridge` to `DynamicLibrary.process()`.
 Use `WKContentRuleList` for network blocking as noted above.

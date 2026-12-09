@@ -31,6 +31,12 @@ jobs:
         with:
           workspaces: rust_core -> target
 
+      - name: Enable Windows Developer Mode
+        shell: pwsh
+        run: |
+          # Flutter creates plugin symlinks; this needs Developer Mode on Windows.
+          reg add "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock" /t REG_DWORD /f /v AllowDevelopmentWithoutDevLicense /d 1
+
       - name: Flutter dependencies and static checks
         run: |
           flutter pub get
@@ -48,6 +54,10 @@ jobs:
             '```' >> $env:GITHUB_STEP_SUMMARY
             Get-Content build-windows.log -Tail 150 >> $env:GITHUB_STEP_SUMMARY
             '```' >> $env:GITHUB_STEP_SUMMARY
+            $tail = (Get-Content build-windows.log -Tail 40) -join ' | '
+            $tail = $tail.Replace('%', '%25').Replace("`r", '')
+            if ($tail.Length -gt 6000) { $tail = $tail.Substring(0, 6000) }
+            Write-Output "::error title=WindowsBuildLog::$tail"
             exit 1
           }
 

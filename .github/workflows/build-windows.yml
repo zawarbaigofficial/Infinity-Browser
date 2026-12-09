@@ -63,12 +63,20 @@ jobs:
 
       - name: Bundle Rust core with the app
         run: |
-          $out = "build/windows/x64/runner/Release"
-          $dll = "rust_core/target/x86_64-pc-windows-msvc/release/rust_core.dll"
+          # Make sure we are in the right directory
+          Set-Location ./build/windows/x64/runner/Release
+
+          # Copy the Rust DLL next to the exe
+          $dll = ../../../../../rust_core/target/x86_64-pc-windows-msvc/release/rust_core.dll
           if (-not (Test-Path $dll)) { throw "rust_core.dll was not built" }
-          Copy-Item $dll "$out/rust_core.dll" -Force
-          if (-not (Test-Path "$out/browser_app.exe")) { throw "browser_app.exe was not built" }
-          Compress-Archive -Path "$out/*" -DestinationPath "infinity-browser-windows.zip" -Force
+          Copy-Item $dll . -Force
+
+          # Verify both files are present
+          if (-not (Test-Path browser_app.exe)) { throw "browser_app.exe was not built" }
+          if (-not (Test-Path rust_core.dll)) { throw "rust_core.dll was not copied" }
+
+          # Create the zip including only the two files we need
+          Compress-Archive -Path browser_app.exe,rust_core.dll -DestinationPath infinity-browser-windows.zip -Force
 
       - name: Upload Windows app
         uses: actions/upload-artifact@v4

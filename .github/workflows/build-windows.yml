@@ -61,7 +61,7 @@ jobs:
             exit 1
           }
 
-      - name: Bundle Rust core with the app and MSVC runtime
+      - name: Bundle Rust core with the app
         run: |
           # Make sure we are in the right directory
           Set-Location ./build/windows/x64/runner/Release
@@ -71,22 +71,17 @@ jobs:
           if (-not (Test-Path $dll)) { throw "rust_core.dll was not built" }
           Copy-Item $dll . -Force
 
-          # Copy the MSVC 2015-2022 redistributable DLLs so the app runs on other Windows PCs
-          # These come with Visual Studio Build Tools on the CI runner.
-          $msvcDir = "C:/Program Files/Microsoft Visual Studio/2022/Community/Redist/ucrt/x64"
-          if (-not (Test-Path $msvcDir)) { $msvcDir = "C:/Program Files (x86)/Microsoft Visual Studio/2022/Community/Redist/ucrt/x64" }
-          if (Test-Path $msvcDir) {
-            Get-ChildItem $msvcDir -Filter *.dll | ForEach-Object { Copy-Item $_ . -Force }
-          }
-
-          # Verify both files are present
+          # Verify the exe is present
           if (-not (Test-Path browser_app.exe)) { throw "browser_app.exe was not built" }
-          if (-not (Test-Path rust_core.dll)) { throw "rust_core.dll was not copied" }
 
-          # Create the zip including the exe, Rust DLL, and MSVC runtime DLLs
-          $files = @("browser_app.exe","rust_core.dll")
-          Get-ChildItem -Filter *.dll | ForEach-Object { $files += $_.Name }
-          Compress-Archive -Path $files -DestinationPath infinity-browser-windows.zip -Force
+          # Use 7-Zip to create the zip (more reliable than Compress-Archive)
+          # The Flutter build already includes needed DLLs in this folder
+          if (Test-Path "C:/Program Files/7-Zip/7z.exe") {
+            & "C:/Program Files/7-Zip/7z.exe" a -tzip ..\..\infinity-browser-windows.zip browser_app.exe rust_core.dll
+          } else {
+            # Fallback: use Compress-Archive with just the two files we know
+            Compress-Archive -Path browser_app.exe,rust_core.dll -DestinationPath infinity-browser-windows.zip -Force
+          }
 
       - name: Upload Windows app
         uses: actions/upload-artifact@v4

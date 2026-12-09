@@ -63,24 +63,17 @@ jobs:
 
       - name: Bundle Rust core with the app
         run: |
-          # Make sure we are in the right directory
+          # Zip the entire Flutter Release folder - it already includes
+          # the exe and all DLLs (including MSVC runtime) needed to run.
           Set-Location ./build/windows/x64/runner/Release
 
-          # Copy the Rust DLL next to the exe
-          $dll = ../../../../../rust_core/target/x86_64-pc-windows-msvc/release/rust_core.dll
-          if (-not (Test-Path $dll)) { throw "rust_core.dll was not built" }
-          Copy-Item $dll . -Force
-
-          # Verify the exe is present
-          if (-not (Test-Path browser_app.exe)) { throw "browser_app.exe was not built" }
-
-          # Use 7-Zip to create the zip (more reliable than Compress-Archive)
-          # The Flutter build already includes needed DLLs in this folder
+          # The Flutter build outputs into this folder; zip it all so
+          # the user gets browser_app.exe + rust_core.dll + MSVC DLLs.
           if (Test-Path "C:/Program Files/7-Zip/7z.exe") {
-            & "C:/Program Files/7-Zip/7z.exe" a -tzip ..\..\infinity-browser-windows.zip browser_app.exe rust_core.dll
+            & "C:/Program Files/7-Zip/7z.exe" a -tzip ..\..\infinity-browser-windows.zip .
           } else {
-            # Fallback: use Compress-Archive with just the two files we know
-            Compress-Archive -Path browser_app.exe,rust_core.dll -DestinationPath infinity-browser-windows.zip -Force
+            # Fallback: use Compress-Archive (may miss some DLLs).
+            Compress-Archive -Path .\* -DestinationPath infinity-browser-windows.zip -Force
           }
 
       - name: Upload Windows app

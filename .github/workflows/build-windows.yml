@@ -40,7 +40,16 @@ jobs:
         run: cargo build --manifest-path rust_core/Cargo.toml --target x86_64-pc-windows-msvc --release
 
       - name: Build release app
-        run: flutter build windows --release
+        shell: pwsh
+        run: |
+          flutter build windows --release 2>&1 | Tee-Object -FilePath build-windows.log
+          if ($LASTEXITCODE -ne 0) {
+            "### Windows build failed" >> $env:GITHUB_STEP_SUMMARY
+            '```' >> $env:GITHUB_STEP_SUMMARY
+            Get-Content build-windows.log -Tail 150 >> $env:GITHUB_STEP_SUMMARY
+            '```' >> $env:GITHUB_STEP_SUMMARY
+            exit 1
+          }
 
       - name: Bundle Rust core with the app
         run: |

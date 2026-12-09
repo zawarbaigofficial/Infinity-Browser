@@ -68,6 +68,7 @@ jobs:
               tail -n 150 /tmp/apk-build.log
               echo '```'
             } >> "$GITHUB_STEP_SUMMARY"
+            tail -n 40 /tmp/apk-build.log | tr '\n' '|' | sed 's/%/%25/g' | cut -c1-6000 | (read -r line; echo "::error title=AndroidBuildLog::$line")
             exit 1
           fi
 

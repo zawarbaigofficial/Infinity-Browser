@@ -8,7 +8,7 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 180
     env:
       NDK_VERSION: "27.0.12077973"
 
@@ -30,16 +30,15 @@ jobs:
       - name: Set up Rust
         uses: dtolnay/rust-toolchain@stable
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Accept Android licenses
-        run: yes | sdkmanager --licenses || true
-
       - name: Install Android NDK
         run: |
-          sdkmanager --install "ndk;${NDK_VERSION}"
-          echo "NDK_HOME=$ANDROID_HOME/ndk/${NDK_VERSION}" >> "$GITHUB_ENV"
+          SDK_ROOT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then SDKMANAGER=$(command -v sdkmanager); fi
+          echo "Using SDK: $SDK_ROOT"
+          yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
+          "$SDKMANAGER" --install "ndk;${NDK_VERSION}"
+          echo "NDK_HOME=$SDK_ROOT/ndk/${NDK_VERSION}" >> "$GITHUB_ENV"
 
       - name: Install Tauri CLI
         run: npm install -g @tauri-apps/cli@^2
@@ -51,10 +50,32 @@ jobs:
         run: tauri icon src-tauri/icons/icon.png
 
       - name: Init Android project
-        run: tauri android init
+        run: |
+          set +e
+          tauri android init > android-init.log 2>&1
+          status=$?
+          if [ $status -ne 0 ]; then
+            echo "### Android init failed" >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            tail -100 android-init.log >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            echo "::error title=AndroidInit::$(tail -20 android-init.log | tr '\n' '|' | head -c 5000)"
+            exit $status
+          fi
 
       - name: Build APK
-        run: tauri android build --apk --target aarch64
+        run: |
+          set +e
+          tauri android build --apk --target aarch64 > apk-build.log 2>&1
+          status=$?
+          if [ $status -ne 0 ]; then
+            echo "### Android build failed" >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            tail -150 apk-build.log >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            echo "::error title=AndroidBuild::$(tail -30 apk-build.log | tr '\n' '|' | sed 's/%/%25/g' | head -c 6000)"
+            exit $status
+          fi
 
       - name: Upload APK
         uses: actions/upload-artifact@v4

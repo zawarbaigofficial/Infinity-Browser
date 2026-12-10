@@ -270,9 +270,13 @@ pub fn run() {
                 .unwrap_or_else(|_| PathBuf::from("."));
             let _ = std::fs::create_dir_all(&data);
 
-            let store = Store::new(&data).map_err(|e| e.to_string())?;
+            let store = Store::new(&data)
+                .map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e))?;
             let adblock = AdBlockService::new(&data);
-            let downloads = Arc::new(DownloadManager::new(&data).map_err(|e| e.to_string())?);
+            let downloads = Arc::new(
+                DownloadManager::new(&data)
+                    .map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e))?,
+            );
 
             app.manage(AppState {
                 store,

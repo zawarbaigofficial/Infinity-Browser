@@ -34,7 +34,20 @@ jobs:
         run: tauri icon src-tauri/icons/icon.png
 
       - name: Build Windows app
-        run: tauri build --verbose
+        shell: pwsh
+        run: |
+          tauri build --verbose 2>&1 | Tee-Object -FilePath tauri-build.log
+          if ($LASTEXITCODE -ne 0) {
+            "### Windows build failed" >> $env:GITHUB_STEP_SUMMARY
+            '```' >> $env:GITHUB_STEP_SUMMARY
+            Get-Content tauri-build.log -Tail 150 >> $env:GITHUB_STEP_SUMMARY
+            '```' >> $env:GITHUB_STEP_SUMMARY
+            $tail = (Get-Content tauri-build.log -Tail 30) -join ' | '
+            $tail = $tail.Replace('%', '%25').Replace("`r", '')
+            if ($tail.Length -gt 6000) { $tail = $tail.Substring(0, 6000) }
+            Write-Output "::error title=WindowsBuild::$tail"
+            exit 1
+          }
 
       - name: Upload Windows app
         uses: actions/upload-artifact@v4

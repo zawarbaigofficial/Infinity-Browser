@@ -9,7 +9,7 @@ the operating system webview to render pages. There is no Flutter or Dart.
 - Home screen with a search box, selectable search engines and quick links.
 - Tabs (persisted), bookmarks, history, downloads and a settings panel.
 - Password vault: Argon2id key derivation + AES-256-GCM encryption, unlocked by a master password.
-- Ad blocking: `adblock` filter engine (network rules for pages that ask, cosmetic CSS injected into every page) and pop-up blocking.
+- Ad blocking: `adblock` filter engine compiles the filter list; cosmetic filters and common ad slots are removed from every page, and script pop-ups are blocked.
 - Download manager with pause, resume, cancel and delete (resumable HTTP, SQLite state).
 - Light, dark and system themes plus an accent colour.
 - App icon: the Infinity mark.
@@ -78,8 +78,9 @@ Reload filter lists rebuilds the engine.
 
 ## Limits
 
-- Network ad blocking is applied through the `adblock` engine for pages that
-  route requests through the injected chrome; cosmetic filters and pop-up
-  blocking always run. Full request interception differs per platform webview.
+- Network-level ad blocking is not enabled in this build. Cosmetic filters,
+  common ad-slot removal and pop-up blocking run. The `adblock` engine already
+  answers network rules (`should_block`), so request interception can be wired
+  to the platform webview later.
 - The password vault cannot autofill forms yet; it can save logins and reveal
   or copy them from the Passwords panel.

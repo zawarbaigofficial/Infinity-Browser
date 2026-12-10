@@ -133,8 +133,7 @@
     host.id = '__infinity_host';
     host.style.cssText = 'all: initial; position: fixed; inset: 0 0 auto 0; z-index: 2147483647; pointer-events: none;';
     var shadow = host.attachShadow({ mode: 'open' });
-    shadow.innerHTML = [
-      '<style>',
+    var css = [
       ':host { all: initial; }',
       ':host { --bg: 12,14,22; --fg: 238,241,255; --muted: 154,163,199; --line: rgba(255,255,255,.12); --accent: #7c8cff; }',
       ':host([data-theme="light"]) { --bg: 248,249,255; --fg: 20,22,42; --muted: 91,98,133; --line: rgba(20,30,70,.13); }',
@@ -195,8 +194,9 @@
       '.toast[hidden] { display: none; }',
       '.save { position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%); width: min(420px,92vw); background: rgba(var(--bg),.98); border: 1px solid var(--line); border-radius: 16px; padding: 14px; box-shadow: 0 20px 60px rgba(0,0,0,.6); pointer-events: auto; }',
       '.save[hidden] { display: none; }',
-      '.save .save-row { display: flex; gap: 8px; margin-top: 10px; justify-content: flex-end; }',
-      '</style>',
+      '.save .save-row { display: flex; gap: 8px; margin-top: 10px; justify-content: flex-end; }'
+    ].join('');
+    var markup = [
       '<button class="bubble" id="bubble" title="Show toolbar">∞</button>',
       '<div class="bar" id="bar">',
       '  <div class="row">',
@@ -235,6 +235,15 @@
       '  <div class="save-row"><button class="mini" id="save-no">Not now</button><button class="primary" id="save-yes">Save password</button></div>',
       '</div>'
     ].join('');
+
+    try {
+      var sheet = new CSSStyleSheet();
+      sheet.replaceSync(css);
+      shadow.adoptedStyleSheets = [sheet];
+      shadow.innerHTML = markup;
+    } catch (e) {
+      shadow.innerHTML = '<style>' + css + '</style>' + markup;
+    }
 
     document.documentElement.appendChild(host);
 

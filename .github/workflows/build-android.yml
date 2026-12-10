@@ -37,7 +37,9 @@ jobs:
         run: yes | sdkmanager --licenses || true
 
       - name: Install Android NDK
-        run: sdkmanager --install "ndk;${NDK_VERSION}"
+        run: |
+          sdkmanager --install "ndk;${NDK_VERSION}"
+          echo "NDK_HOME=$ANDROID_HOME/ndk/${NDK_VERSION}" >> "$GITHUB_ENV"
 
       - name: Install Tauri CLI
         run: npm install -g @tauri-apps/cli@^2
@@ -52,9 +54,7 @@ jobs:
         run: tauri android init
 
       - name: Build APK
-        run: |
-          export NDK_HOME="$ANDROID_HOME/ndk/${NDK_VERSION}"
-          tauri android build --apk --target aarch64
+        run: tauri android build --apk --target aarch64
 
       - name: Upload APK
         uses: actions/upload-artifact@v4

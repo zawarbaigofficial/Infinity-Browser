@@ -37,7 +37,10 @@ fn caller_matches_origin(webview: &Webview, origin: &str) -> bool {
     }
     if let Ok(url) = webview.url() {
         let host = url.host_str().unwrap_or("");
-        if origin == host || origin == format!("{}://{}", url.scheme(), host) || origin == url.origin().to_string() {
+        if origin == host
+            || origin == format!("{}://{}", url.scheme(), host)
+            || origin == url.origin().ascii_serialization()
+        {
             return true;
         }
     }

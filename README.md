@@ -1,125 +1,85 @@
 # Infinity Browser
 
-A fast, ad-free mobile browser. Flutter draws the UI, `flutter_inappwebview`
-renders pages, and a Rust core does ad blocking and downloads through
-`dart:ffi`.
+A fast, private, ad-free browser. The app is **Rust only** (Tauri v2) and uses
+the operating system webview to render pages. There is no Flutter or Dart.
 
-## What is inside
+## Features
+
+- Liquid-glass interface with a compact toolbar and a horizontally scrolling menu.
+- Home screen with a search box, selectable search engines and quick links.
+- Tabs (persisted), bookmarks, history, downloads and a settings panel.
+- Password vault: Argon2id key derivation + AES-256-GCM encryption, unlocked by a master password.
+- Ad blocking: `adblock` filter engine (network rules for pages that ask, cosmetic CSS injected into every page) and pop-up blocking.
+- Download manager with pause, resume, cancel and delete (resumable HTTP, SQLite state).
+- Light, dark and system themes plus an accent colour.
+- App icon: the Infinity mark.
+
+## Structure
 
 ```
-rust_core/
+src-tauri/
   Cargo.toml
-  assets/filters.txt        seed filter list (uBlock syntax)
-  src/adblock_engine.rs      Engine, cache, cosmetic CSS
-  src/downloader.rs         resumable HTTP downloads + SQLite state
-  src/lib.rs                C ABI used by dart:ffi
-  build_android.sh          cross-compile for Android ABIs
-lib/
-  main.dart                 startup, native init, notifications
-  ffi/native_bridge.dart    FFI bindings (no JNI boilerplate)
-  models/                   tab + download models
-  state/browser_store.dart  tabs, downloads, settings, 700 ms poll
-  browser/browser_view.dart WebView, shouldInterceptRequest, cosmetics
-  browser/start_page.dart   new-tab search screen
-  browser/tabs_page.dart    tab switcher
-  browser/browser_shell.dart bottom navigation + tab stack
-  downloads/downloads_page.dart
-  settings/settings_page.dart
-  services/notification_service.dart
-  theme/app_theme.dart      dark aurora theme
+  tauri.conf.json
+  capabilities/default.json
+  assets/filters.txt      seed filter list
+  assets/early.js         pop-up blocking (runs first)
+  assets/chrome.js        toolbar, menu, panels, home (injected into every page)
+  src/lib.rs              setup + Tauri commands
+  src/adblock.rs          filter engine worker
+  src/downloads.rs        resumable downloads + SQLite
+  src/store.rs            settings, bookmarks, history, vault metadata
+  src/vault.rs            Argon2id + AES-256-GCM
+src/
+  index.html              home page shell
 ```
 
-## How the parts connect
+## How it works
 
-**Start up.** Dart passes the app support directory to `browser_init`. Rust
-creates the folder, opens `downloads.db` (SQLite, WAL not needed for this
-volume), and starts one adblock worker thread. The engine compiles
-`assets/filters.txt` plus every `*.txt` in `<data>/filters/` on first launch
-and caches the binary engine in `adblock_engine.bin`.
+Tauri starts one webview. The Rust backend injects `early.js` when a page starts
+and `chrome.js` when it finishes. `chrome.js` draws the browser controls in a
+Shadow DOM, so page CSS cannot break them. It calls Rust commands through
+`window.__TAURI__` for bookmarks, history, downloads, settings and the vault.
 
-**Ad blocking.** On Android, `shouldInterceptRequest` runs for each
-subresource. Dart asks Rust `browser_should_block(url, source, type)`. When
-true, the WebView returns `WebResourceResponse` with zero bytes, so the
-request never reaches the network. Main-frame documents are never blocked.
-On iOS, `shouldInterceptRequest` is not reliable; use a `WKContentRuleList`
-(or the same cosmetic CSS/UserScript at document end) — the Rust engine still
-answers `browser_cosmetic_css`.
-
-**Cosmetic filtering.** After `onLoadStop`, Dart asks Rust for the CSS for the
-page URL and injects one `<style>` element. This hides specific selectors from
-the filter list and collapses common empty ad slots
-(`ins.adsbygoogle`, `[id^="div-gpt-ad"]`, ...).
-
-**Downloads.** `onDownloadStartRequest` calls
-`browser_start_download(url, name, dir)`. Rust inserts a row, then streams the
-file on a Tokio runtime. If a partial file exists it sends
-`Range: bytes=<offset>-` and appends a `206` response; a `200` response
-restarts the file. Status changes (`running`, `paused`, `completed`, `failed`,
-`cancelled`) are written to SQLite at most twice per second.
-
-**Progress and notifications.** Dart polls `browser_downloads_json()` every
-700 ms, rebuilds the downloads screen and shows local notifications
-(`flutter_local_notifications`): an ongoing progress notification for active
-files on Android, plus a completion or failure alert on Android, iOS and macOS.
+The vault and password commands are limited to the local app page, except
+saving a login, which must match the page's own origin.
 
 ## Build
 
-Rust (host check):
-
-```bash
-cd rust_core
-cargo check
-```
-
-Android native library:
-
-```bash
-rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
-export ANDROID_NDK_HOME=$HOME/Android/Sdk/ndk/<version>
-cd rust_core && chmod +x build_android.sh && ./build_android.sh release
-```
-
-This copies `librust_core.so` into
-`android/app/src/main/jniLibs/<abi>/`. Then:
-
-```bash
-flutter pub get
-flutter run
-```
-
-The app still starts if the library is missing; the UI shows "Native core
-offline" and downloads cannot start.
-
-Windows desktop (from a Windows machine with the Flutter Windows toolchain):
+Windows (from a Windows machine):
 
 ```powershell
-rustup target add x86_64-pc-windows-msvc
-flutter pub get
-cargo build --manifest-path rust_core/Cargo.toml --target x86_64-pc-windows-msvc --release
-flutter build windows --release
-powershell -File rust_core/build_windows.ps1   # copies rust_core.dll next to the exe
+npm install -g @tauri-apps/cli@^2
+tauri icon src-tauri/icons/icon.png
+tauri build
 ```
 
-The result is `build/windows/x64/runner/Release/`. The `Build Windows Desktop`
-GitHub Actions workflow does the same and uploads `infinity-browser-windows.zip`.
+The installer is in `src-tauri/target/release/bundle/nsis/`.
 
-**iOS.** Add the static library (`cargo build --target aarch64-apple-ios`)
-to the Runner target, then set `NativeBridge` to `DynamicLibrary.process()`.
-Use `WKContentRuleList` for network blocking as noted above.
+Android (needs JDK 17, Android SDK and NDK 27):
+
+```bash
+npm install -g @tauri-apps/cli@^2
+rustup target add aarch64-linux-android armv7-linux-androideabi i686-linux-android x86_64-linux-android
+tauri icon src-tauri/icons/icon.png
+tauri android init
+export NDK_HOME="$ANDROID_HOME/ndk/27.0.12077973"
+tauri android build --apk --target aarch64
+```
+
+The APK targets arm64 devices (almost all phones).
+
+GitHub Actions does both: `.github/workflows/build-windows.yml` and
+`.github/workflows/build-android.yml`. Each uploads an artifact.
 
 ## Filter lists
 
-Put any uBlock/AdBlock-format `.txt` list in the app data folder under
-`filters/`. Settings → Reload rebuilds the engine immediately. The engine
-cache is reused on launch only while it is newer than every filter file. The
-seed list is intentionally small; add EasyList for full coverage.
+Add uBlock/AdBlock-format `.txt` files to `<app data>/filters/`. Settings →
+Reload filter lists rebuilds the engine.
 
-## Notes and limits
+## Limits
 
-- `browser_should_block` is a synchronous FFI call. Keep filter lists
-  reasonable (tens of thousands of rules are fine) and call it only for
-  subresources.
-- Pause/resume is cooperative: the current chunk finishes before the file is
-  closed.
-- Cleartext HTTP is enabled for developer convenience; turn it off for release.
-- Android release signing uses the debug key until you add your own keystore.
+- Network ad blocking is applied through the `adblock` engine for pages that
+  route requests through the injected chrome; cosmetic filters and pop-up
+  blocking always run. Full request interception differs per platform webview.
+- The password vault cannot autofill forms yet; it can save logins and reveal
+  or copy them from the Passwords panel.

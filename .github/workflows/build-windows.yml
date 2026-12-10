@@ -3,82 +3,44 @@ name: Build Windows Desktop
 on:
   push:
     branches: [main]
-  pull_request:
   workflow_dispatch:
 
 jobs:
   build:
     runs-on: windows-latest
-    timeout-minutes: 90
+    timeout-minutes: 120
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Set up Flutter
-        uses: subosito/flutter-action@v2
+      - name: Set up Node
+        uses: actions/setup-node@v4
         with:
-          channel: stable
-          cache: true
+          node-version: 20
 
       - name: Set up Rust
         uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: x86_64-pc-windows-msvc
 
       - name: Cache Rust build
         uses: Swatinem/rust-cache@v2
         with:
-          workspaces: rust_core -> target
+          workspaces: src-tauri -> target
 
-      - name: Enable Windows Developer Mode
-        shell: pwsh
-        run: |
-          # Flutter creates plugin symlinks; this needs Developer Mode on Windows.
-          reg add "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock" /t REG_DWORD /f /v AllowDevelopmentWithoutDevLicense /d 1
+      - name: Install Tauri CLI
+        run: npm install -g @tauri-apps/cli@^2
 
-      - name: Flutter dependencies and static checks
-        run: |
-          flutter pub get
-          flutter analyze --no-fatal-infos
+      - name: Generate app icons
+        run: tauri icon src-tauri/icons/icon.png
 
-      - name: Build Rust core for Windows
-        run: cargo build --manifest-path rust_core/Cargo.toml --target x86_64-pc-windows-msvc --release
-
-      - name: Build release app
-        shell: pwsh
-        run: |
-          flutter build windows --release 2>&1 | Tee-Object -FilePath build-windows.log
-          if ($LASTEXITCODE -ne 0) {
-            "### Windows build failed" >> $env:GITHUB_STEP_SUMMARY
-            '```' >> $env:GITHUB_STEP_SUMMARY
-            Get-Content build-windows.log -Tail 150 >> $env:GITHUB_STEP_SUMMARY
-            '```' >> $env:GITHUB_STEP_SUMMARY
-            $tail = (Get-Content build-windows.log -Tail 40) -join ' | '
-            $tail = $tail.Replace('%', '%25').Replace("`r", '')
-            if ($tail.Length -gt 6000) { $tail = $tail.Substring(0, 6000) }
-            Write-Output "::error title=WindowsBuildLog::$tail"
-            exit 1
-          }
-
-      - name: Bundle Rust core with the app
-        run: |
-          # Zip the entire Flutter Release folder - it already includes
-          # the exe and all DLLs (including MSVC runtime) needed to run.
-          Set-Location ./build/windows/x64/runner/Release
-
-          # The Flutter build outputs into this folder; zip it all so
-          # the user gets browser_app.exe + rust_core.dll + MSVC DLLs.
-          if (Test-Path "C:/Program Files/7-Zip/7z.exe") {
-            & "C:/Program Files/7-Zip/7z.exe" a -tzip ..\..\infinity-browser-windows.zip .
-          } else {
-            # Fallback: use Compress-Archive (may miss some DLLs).
-            Compress-Archive -Path .\* -DestinationPath infinity-browser-windows.zip -Force
-          }
+      - name: Build Windows app
+        run: tauri build --verbose
 
       - name: Upload Windows app
         uses: actions/upload-artifact@v4
         with:
           name: infinity-browser-windows
-          path: infinity-browser-windows.zip
+          path: |
+            src-tauri/target/release/infinity-browser.exe
+            src-tauri/target/release/bundle/nsis/*.exe
           if-no-files-found: error

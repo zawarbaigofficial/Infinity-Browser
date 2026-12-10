@@ -1,0 +1,42 @@
+[Adblock Plus 2.0]
+! Infinity Browser seed list. Add more lists in <app data>/filters/*.txt
+||doubleclick.net^
+||googlesyndication.com^
+||googleadservices.com^
+||adservice.google.com^
+||amazon-adsystem.com^
+||ads.youtube.com^
+||scorecardresearch.com^
+||quantserve.com^
+||taboola.com^
+||outbrain.com^
+||criteo.com^
+||criteo.net^
+||pubmatic.com^
+||rubiconproject.com^
+||openx.net^
+||adnxs.com^
+||facebook.net/en_US/fbevents.js
+||connect.facebook.net^$third-party
+||hotjar.com^
+||mouseflow.com^
+||fullstory.com^
+||clarity.ms^
+||bat.bing.com^
+/adsbygoogle.js
+/pagead/js/adsbygoogle.js
+/ad-server/
+/ad_banner/
+/ad-banner/
+/ads/banner/
+/popunder/
+/pop-up/
+! Common cosmetic slots
+##.ad-banner
+##.advertisement
+##.sponsored
+##.taboola
+##.outbrain
+##ins.adsbygoogle
+##[id^="google_ads_iframe"]
+##[id^="div-gpt-ad"]

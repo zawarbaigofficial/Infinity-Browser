@@ -1,0 +1,9 @@
+{
+  "identifier": "default",
+  "description": "Infinity Browser main webview (local app and remote pages)",
+  "windows": ["main"],
+  "permissions": ["core:default"],
+  "remote": {
+    "urls": ["http://*", "https://*"]
+  }
+}

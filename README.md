@@ -68,8 +68,16 @@ tauri android build --apk --target aarch64
 
 The APK targets arm64 devices (almost all phones).
 
+A plain `tauri android build` makes an **unsigned** APK, and Android will not
+install it. The GitHub workflow signs the APK after the build with `zipalign`
+and `apksigner`. It uses the sideload key in `ci/` (`android-signing.pk8` and
+`android-signing.x509.pem`). This key is public and is only for side-loading.
+Do not use it for Google Play. To use your own key, replace those two files.
+If you keep the same key, a new APK installs over the old one.
+
 GitHub Actions does both: `.github/workflows/build-windows.yml` and
-`.github/workflows/build-android.yml`. Each uploads an artifact.
+`.github/workflows/build-android.yml`. Each uploads an artifact. The Android
+artifact holds only the signed APK, `infinity-browser-arm64.apk`.
 
 ## Filter lists
 

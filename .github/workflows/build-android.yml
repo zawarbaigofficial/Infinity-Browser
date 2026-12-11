@@ -77,9 +77,57 @@ jobs:
             exit $status
           fi
 
+      - name: Sign APK
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          BT=$(ls -d "$SDK_ROOT"/build-tools/* | sort -V | tail -1)
+          echo "Build tools: $BT"
+
+          UNSIGNED=$(find src-tauri/gen/android/app/build/outputs/apk -name '*release-unsigned.apk' | head -1)
+          if [ -z "$UNSIGNED" ]; then
+            UNSIGNED=$(find src-tauri/gen/android/app/build/outputs/apk -name '*release*.apk' ! -name '*unsigned*' | head -1)
+          fi
+          if [ -z "$UNSIGNED" ]; then
+            echo "::error title=SignAPK::No release APK found to sign"
+            find src-tauri/gen/android/app/build/outputs -name '*.apk' || true
+            exit 1
+          fi
+          echo "Signing: $UNSIGNED"
+
+          mkdir -p dist-android
+          if "$BT/zipalign" -P 16 -f 4 "$UNSIGNED" dist-android/aligned.apk 2>/dev/null; then
+            echo "zipalign with 16 KB page alignment"
+          else
+            "$BT/zipalign" -f 4 "$UNSIGNED" dist-android/aligned.apk
+          fi
+
+          if ! "$BT/apksigner" sign \
+            --key ci/android-signing.pk8 \
+            --cert ci/android-signing.x509.pem \
+            --out dist-android/infinity-browser-arm64.apk \
+            dist-android/aligned.apk; then
+            echo "::warning::RSA key signing failed, retrying with a keystore"
+            keytool -genkeypair -keystore "$RUNNER_TEMP/infinity.p12" -storetype PKCS12 \
+              -alias infinity -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass infinitybrowser -keypass infinitybrowser \
+              -dname "CN=Infinity Browser, O=Infinity Browser, C=US"
+            "$BT/apksigner" sign \
+              --ks "$RUNNER_TEMP/infinity.p12" \
+              --ks-pass pass:infinitybrowser \
+              --ks-key-alias infinity \
+              --key-pass pass:infinitybrowser \
+              --out dist-android/infinity-browser-arm64.apk \
+              dist-android/aligned.apk
+          fi
+
+          "$BT/apksigner" verify --verbose dist-android/infinity-browser-arm64.apk
+          rm -f dist-android/aligned.apk
+          ls -lh dist-android
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: infinity-browser-android
-          path: src-tauri/gen/android/app/build/outputs/apk/**/*.apk
+          path: dist-android/*.apk
           if-no-files-found: error
